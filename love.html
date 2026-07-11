@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Matrix Love</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #000;
+    overflow: hidden;
+    height: 100%;
+  }
+  canvas {
+    display: block;
+  }
+  #label {
+    position: fixed;
+    bottom: 24px;
+    width: 100%;
+    text-align: center;
+    color: #ff4d94;
+    font-family: monospace;
+    font-size: 14px;
+    letter-spacing: 4px;
+    opacity: 0.8;
+    text-shadow: 0 0 8px #ff2d78;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="label">I ♥ YOU</div>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+
+let W, H;
+function resize() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+  buildHeartClip();
+}
+
+const fontSize = 14;
+const chars = "アイウエオカキクケコサシスセソタチツテトナニヌネノ0123456789♥";
+
+// Grid sel yang membentuk hati. Setiap sel = 1 posisi karakter.
+let cols, rows, cellSize;
+let heartCells = []; // {col, row, active, drop, speed}
+
+// Tes "apakah titik ini di dalam hati" pakai rumus implisit:
+// (x^2 + y^2 - 1)^3 - x^2 * y^3 <= 0
+function isInsideHeart(nx, ny) {
+  const a = nx * nx + ny * ny - 1;
+  return (a * a * a - nx * nx * ny * ny * ny) <= 0;
+}
+
+function buildHeartClip() {
+  cellSize = fontSize;
+  cols = Math.floor(W / cellSize);
+  rows = Math.floor(H / cellSize);
+
+  const scale = Math.min(W, H) / 3.4; // ukuran hati relatif ke layar
+  const cx = cols / 2;
+  const cy = rows / 2 - (H * 0.05) / cellSize;
+
+  heartCells = [];
+  for (let c = 0; c < cols; c++) {
+    for (let r = 0; r < rows; r++) {
+      const px = c * cellSize;
+      const py = r * cellSize;
+      const nx = (px - cx * cellSize) / scale;
+      const ny = -((py - cy * cellSize) / scale); // flip biar hati ga kebalik
+
+      if (isInsideHeart(nx, ny)) {
+        heartCells.push({
+          col: c,
+          row: r,
+          drop: Math.random() * rows,     // posisi "kepala" jatuh, per-kolom logikanya dipakai bareng
+          char: chars[Math.floor(Math.random() * chars.length)],
+          flicker: Math.random()
+        });
+      }
+    }
+  }
+}
+
+function draw() {
+  // trail/fade halus
+  ctx.fillStyle = "rgba(0,0,0,0.12)";
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.font = fontSize + "px monospace";
+  ctx.textBaseline = "top";
+
+  for (const cell of heartCells) {
+    // sesekali ganti karakter biar kesan "digital rain" tetap ada
+    if (Math.random() < 0.06) {
+      cell.char = chars[Math.floor(Math.random() * chars.length)];
+    }
+
+    // efek gelombang cahaya yang lewat, biar ga statis
+    cell.flicker += 0.02 + Math.random() * 0.01;
+    const wave = (Math.sin(cell.flicker + cell.row * 0.3) + 1) / 2; // 0..1
+
+    if (wave > 0.85) {
+      ctx.fillStyle = "#ffe6f2"; // titik paling terang, hampir putih pink
+    } else if (wave > 0.5) {
+      ctx.fillStyle = "#ff4d94"; // pink terang
+    } else {
+      ctx.fillStyle = "#b8005c"; // pink gelap/magenta buat bagian redup
+    }
+
+    ctx.fillText(cell.char, cell.col * cellSize, cell.row * cellSize);
+  }
+}
+
+window.addEventListener('resize', resize);
+resize();
+setInterval(draw, 60);
+</script>
+</body>
+</html>
